@@ -20,7 +20,7 @@ Use só **uma** instância do servidor: as salas ficam na memória dele. Se o se
 ## Publicar no Google Play
 1. Com o site no ar, gere o pacote Android (.aab) em pwabuilder.com, usando o endereço do site. Guarde bem o arquivo da chave de assinatura: sem ele fica difícil atualizar o app.
 2. Crie a conta no Play Console e envie o .aab para um teste fechado.
-3. Copie o conteúdo do `assetlinks.json` (com a chave de assinatura que o Play Console mostra) para a variável `ASSETLINKS` no Render. Sem isso, o app abre com a barra do navegador.
+3. No Play Console, em Assinatura de apps, copie a impressão digital SHA-256 da chave do Google e acrescente em `assetlinks.json`, junto da que já está lá. Sem isso, o app instalado pela loja abre com a barra do navegador.
 4. Política de privacidade: `https://SEU-ENDERECO/privacidade`.
 
 Mudanças nos jogos vão para o site e aparecem no app sem precisar publicar de novo na loja.

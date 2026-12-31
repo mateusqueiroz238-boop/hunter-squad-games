@@ -27,7 +27,7 @@ const server = http.createServer((req, res) => {
   if (url === '/saude') return res.end('ok');
   if (url === '/.well-known/assetlinks.json') { // liga o site ao app da Play Store
     res.setHeader('Content-Type', 'application/json');
-    return res.end(process.env.ASSETLINKS || '[]');
+    return res.end(process.env.ASSETLINKS || fs.readFileSync(path.join(__dirname, 'assetlinks.json')));
   }
   if (url === '/catalogo.json') { res.setHeader('Content-Type', 'application/json'); return res.end(catalogo); }
   const f = arquivos.get(url);
