@@ -13,7 +13,7 @@
       const fim = v.etapa === 'mostrar'; this.dica.textContent = `Rodada ${v.n} de ${v.de}. Sentido: ${v.sentido === 1 ? '→' : '←'}`; gente(this.gente, v, 'carta', 'cartas');
       const monte = el('button', 'monte', v.pena ? `Comprar ${v.pena}` : 'Comprar'); monte.disabled = !v.minha || v.comprou; monte.onclick = () => joga('compra');
       const t = el('div', 'topo-carta'); t.innerHTML = desenho(v.topo, v.naipe); const cor = el('b', '', `Cor: ${NOMES[v.naipe]}`); this.centro.replaceChildren(monte, t, cor);
-      this.diz.textContent = v.diz.slice(-3).join(' · '); this.vez.textContent = fim ? '' : v.minha ? (v.pena ? `Sua vez! Compre ${v.pena}${v.mao.some(k => k.ok) ? ' ou jogue outra + em cima' : ''}.` : 'Sua vez!') : `Vez de ${nomeDe(v.vez)}`; this.vez.classList.toggle('eu', v.minha);
+      this.diz.textContent = v.diz.slice(-3).join(' · '); this.vez.textContent = fim ? '' : v.minha ? (v.pena ? `Sua vez! Compre ${v.pena}${v.mao.some(k => k.ok) ? ' ou jogue outra + em cima' : ''}.` : 'Sua vez!') : `Vez de ${nomeDe(v.vez)}`; this.vez.classList.toggle('eu', v.minha); this.mao.classList.toggle('minha-vez', v.minha);
       const bt = (txt, f, c = '') => { const b = el('button', c, txt); b.onclick = f; this.acao.append(b); return b; }; this.acao.replaceChildren();
       if (!fim) {
         if (this.sel != null) NOMES.forEach((n, i) => { bt(n, () => { const s = this.sel; this.sel = null; joga('carta', { i: s, naipe: i }); }).style.cssText = `background:${CORES[i]};color:#fff`; });

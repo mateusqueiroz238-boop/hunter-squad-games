@@ -197,6 +197,9 @@ document.addEventListener('click', e => {
   if (b.dataset.jogo) manda({ t: 'escolher', jogo: b.dataset.jogo });
 });
 
+// O navegador da Samsung recolore páginas no modo escuro e o site não consegue impedir: mostra como desligar
+$('dicaCores').hidden = !/SamsungBrowser/.test(navigator.userAgent) || !!guarda.le('dicaCores');
+$('bDicaCores').onclick = () => { guarda.poe('dicaCores', true); $('dicaCores').hidden = true; };
 $('nome').value = guarda.le('nome') || '';
 $('codigo').value = (new URLSearchParams(location.search).get('sala') || '').slice(0, 4).toUpperCase();
 if (lugar) $('faixa').hidden = false;

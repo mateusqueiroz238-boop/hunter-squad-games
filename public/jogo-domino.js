@@ -14,7 +14,7 @@
       if (!a || a.vez !== v.vez || a.mesa.length !== v.mesa.length) this.sel = null; if (v.minha && !a?.minha) navigator.vibrate?.(80);
       const fim = v.etapa === 'mostrar'; this.dica.textContent = `Rodada ${v.n} de ${v.de}. Monte: ${v.monte}. Pontas: ${v.pontas.join(' e ')}`; gente(this.gente, v, 'peça', 'peças');
       if (!a || a.mesa.length !== v.mesa.length || a.n !== v.n) { this.mesa.innerHTML = v.mesa.map(p => peca(p, p[0] === p[1])).join(''); }
-      this.diz.textContent = v.diz.slice(-3).join(' · '); this.vez.textContent = fim ? '' : v.minha ? (v.compra ? 'Sua vez! Nada encaixa: compre.' : 'Sua vez! Toque em uma peça.') : `Vez de ${nomeDe(v.vez)}`; this.vez.classList.toggle('eu', v.minha);
+      this.diz.textContent = v.diz.slice(-3).join(' · '); this.vez.textContent = fim ? '' : v.minha ? (v.compra ? 'Sua vez! Nada encaixa: compre.' : 'Sua vez! Toque em uma peça.') : `Vez de ${nomeDe(v.vez)}`; this.vez.classList.toggle('eu', v.minha); this.mao.classList.toggle('minha-vez', v.minha);
       const s = this.sel != null && v.mao[this.sel]; this.acao.replaceChildren();
       if (v.compra) { const b = el('button', 'forte', 'Comprar do monte'); b.onclick = () => joga('compra'); this.acao.append(b); }
       if (s) for (const l of [0, 1]) { const b = el('button', 'forte meio', `${l ? 'Direita' : 'Esquerda'} (${v.pontas[l]})`); b.onclick = () => joga1(this.sel, l); this.acao.append(b); }
