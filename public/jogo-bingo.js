@@ -48,16 +48,25 @@
     monta(raiz) {
       const s = el('section', 'sorteio'), d = el('div', 'anteriores'); this.bola = el('div', 'bola', '…'); this.bola.setAttribute('aria-live', 'polite'); this.cont = el('span'); this.ult = el('div', 'ultimas'); d.append(this.cont, this.ult); d.prepend(this.bola); this.globo = new Globo(); s.append(this.globo.c, d); clearTimeout(this.espera); this.ultimo = undefined;
       this.cart = el('section', 'cartela'); this.cart.onclick = e => { const b = e.target.closest('[data-n]'); if (b) joga('marca', { n: +b.dataset.n }); }; this.feita = false;
-      const b = el('button', 'bingo', 'BINGO!'); b.onclick = () => joga('bingo');
+      const b = el('button', 'bingo', 'BINGO!'); b.onclick = () => joga('bingo'); this.grito = b;
+      this.sala = el('section', 'papel espera-bingo');
       const chave = (t, f) => { const l = el('label', 'chave'), i = el('input'); i.type = 'checkbox'; i.onchange = () => f(i.checked); l.append(i, el('span', '', t)); return [l, i]; };
       const [l2, voz] = chave('Cantar os números em voz alta', v => { this.voz = v; if (v) fala('Voz ligada'); }); voz.checked = this.voz;
       const det = el('details', 'papel'); this.painel = el('div', 'painel'); det.append(el('summary', '', 'Números que já saíram'), this.painel);
-      raiz.append(s, this.cart, b, l2, det);
+      raiz.append(this.sala, s, this.cart, b, l2, det);
     },
     atualiza(v, E, a) {
+      this.sala.hidden = !v.espera; this.grito.hidden = v.espera;
+      if (v.espera) {
+        const on = E.jogadores.filter(p => p.online), dono = E.voce.dono, gente = el('div', 'palavras'); gente.append(...on.map(p => el('span', '', p.nome)));
+        this.sala.replaceChildren(el('h2', '', dono ? 'Todo mundo já entrou?' : 'Esperando o sorteio'), el('p', '', dono ? `${plural(on.length, 'pessoa na sala', 'pessoas na sala')}. Quando todos estiverem aqui, libere o globo.` : `${E.jogadores.find(p => p.dono)?.nome ?? 'O dono da sala'} vai liberar o globo quando todos entrarem.`), gente);
+        const cv = el('button', '', 'Convidar amigos'); cv.onclick = () => $('bConvidar').click(); this.sala.append(cv);
+        if (dono) { const b = el('button', 'forte', 'Iniciar o sorteio'); b.onclick = () => joga('iniciar'); this.sala.append(b); }
+      }
       if (!this.feita) { cartela(this.cart, v.cart, true); this.feita = true; }
       this.cart.querySelectorAll('[data-n]').forEach(b => { const m = v.marc.includes(+b.dataset.n); b.classList.toggle('m', m); b.setAttribute('aria-pressed', m); });
       const s = v.saiu, u = s.at(-1);
+      if (!u) this.mostra(s);
       if (u === this.ultimo) return;
       const primeira = this.ultimo === undefined; this.ultimo = u || 0; this.globo.restam(75 - s.length);
       clearTimeout(this.espera);
@@ -68,7 +77,7 @@
     mostra(s) {
       const u = s.at(-1);
       if (u) { this.bola.style = cor(u); this.bola.replaceChildren(el('small', '', letra(u)), String(u)); this.bola.classList.remove('nova'); void this.bola.offsetWidth; this.bola.classList.add('nova'); if (this.voz) fala(`${letra(u)}, ${u}`); }
-      this.cont.textContent = s.length ? `Bola ${s.length} de 75` : 'O sorteio já vai começar';
+      this.cont.textContent = s.length ? `Bola ${s.length} de 75` : (E.v?.espera ? 'Aguardando o dono' : 'O sorteio já vai começar');
       this.ult.replaceChildren(...s.slice(-5, -1).reverse().map(n => { const b = el('b', '', n); b.style = cor(n); return b; }));
       this.painel.replaceChildren(...Array.from({ length: 75 }, (_, i) => { const x = el('i', s.includes(i + 1) ? 's' : '', i + 1); x.style = cor(i + 1); return x; }));
     },

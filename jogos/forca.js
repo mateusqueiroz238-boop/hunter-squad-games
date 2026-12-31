@@ -1,5 +1,5 @@
-const { embaralha, semAcento } = require('../util'); const { TEMAS } = require('../palavras');
-const ERROS = 6, NOMES = { animais: 'Animal', comidas: 'Comida', lugares: 'Lugar', objetos: 'Objeto', profissoes: 'Profissão' };
+const { embaralha, semAcento } = require('../util'); const { TEMAS, NOMES } = require('../palavras');
+const ERROS = 6, LUGARES = ['cidades', 'estados', 'paises', 'cidade', 'natureza'];
 const letras = p => [...new Set(semAcento(p).replace(/[^A-Z]/g, ''))];
 const erros = (d, id) => (d.chutes[id] || []).filter(l => !letras(d.palavra).includes(l)).length;
 const ganhou = (d, id) => letras(d.palavra).every(l => (d.chutes[id] || []).includes(l));
@@ -14,7 +14,7 @@ function confere(sala, api) { const on = api.jogam(sala).filter(j => j.ws); if (
 module.exports = {
   ordem: 4, nome: 'Forca', resumo: 'Todos na mesma palavra. Cada erro estoura um balão.', min: 1, cor: 'N',
   opcoes: [{ id: 'rodadas', nome: 'Palavras', padrao: 5, valores: [[3, '3'], [5, '5'], [10, '10']] }, { id: 'tema', nome: 'Tema', padrao: 'todos', valores: [['todos', 'Todos'], ['animais', 'Animais'], ['comidas', 'Comidas'], ['lugares', 'Lugares'], ['objetos', 'Objetos']] }],
-  comeca(sala, api) { const t = sala.opcoes.tema; sala.d = { n: 0, baralho: embaralha(Object.entries(TEMAS).filter(([k]) => t === 'todos' || k === t).flatMap(([k, ps]) => ps.map(p => [k, p]))) }; rodada(sala, api); },
+  comeca(sala, api) { const t = sala.opcoes.tema; sala.d = { n: 0, baralho: embaralha(Object.entries(TEMAS).filter(([k]) => t === 'todos' || k === t || (t === 'lugares' && LUGARES.includes(k))).flatMap(([k, ps]) => ps.map(p => [k, p]))) }; rodada(sala, api); },
   chegou() {}, desconectou(sala, j, api) { confere(sala, api); }, saiu(sala, j, api) { confere(sala, api); },
   visao(sala, j) {
     const d = sala.d, c = d.chutes[j.id] || [], abre = d.etapa === 'mostrar' || parou(d, j.id), certas = letras(d.palavra);

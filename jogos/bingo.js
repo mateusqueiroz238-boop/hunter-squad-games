@@ -10,6 +10,7 @@ function ganha(sala, j, casas, api) {
   for (const o of api.jogam(sala)) o.placar = o === j ? 30 : 25 - Math.min(24, faltam(sala, sala.d.p[o.id]));
   api.fim(sala, { vencedores: [j.id], cartela: p.cart, casas, bolas: sala.d.saiu.length });
 }
+const senta = (sala, j) => { sala.d.p[j.id] = { cart: cartela(), marc: new Set(), trava: 0, visto: 0 }; };
 const agenda = (sala, api) => api.relogio(sala, sala.d.globo.length ? sala.opcoes.ritmo * 1000 : 30e3, () => sorteia(sala, api), false);
 function sorteia(sala, api) {
   const d = sala.d;
@@ -21,15 +22,19 @@ function sorteia(sala, api) {
 module.exports = {
   ordem: 6, nome: 'Bingo', resumo: 'Marque a cartela e grite bingo antes de todo mundo.', min: 1, cor: 'I',
   opcoes: [{ id: 'modo', nome: 'Ganha quem fizer', padrao: 'linha', valores: [['linha', 'Uma linha'], ['cheia', 'Cartela cheia']] }, { id: 'ritmo', nome: 'Sorteio', padrao: 6, valores: [[9, 'Calmo'], [6, 'Normal'], [4, 'Rápido']] }],
-  comeca(sala, api) { sala.d = { globo: embaralha(faixa(1, 75)), saiu: [], p: {} }; for (const j of api.jogam(sala)) sala.d.p[j.id] = { cart: cartela(), marc: new Set(), trava: 0, visto: 0 }; agenda(sala, api); },
-  // sem "chegou": quem entra no meio espera a próxima partida
+  comeca(sala, api) { sala.d = { espera: true, globo: embaralha(faixa(1, 75)), saiu: [], p: {} }; for (const j of api.jogam(sala)) senta(sala, j); },
+  // enquanto o dono não libera o globo, quem entrar na sala ainda recebe cartela; depois, só na próxima
+  aberto: sala => sala.d.espera,
+  chegou(sala, j) { senta(sala, j); },
+  saiu({ d }, j) { delete d.p[j.id]; },
   desconectou({ d }, j) { if (d.p[j.id]) d.p[j.id].visto = d.saiu.length; },
   conectou({ d }, j, api, voltou) { const p = d.p[j.id]; if (voltou && p && d.saiu.length > p.visto) api.eventoPara(j, { k: 'perdidos', n: d.saiu.slice(p.visto) }); },
-  visao({ d }, j) { const p = d.p[j.id]; return { saiu: d.saiu, cart: p?.cart ?? null, marc: p ? [...p.marc] : [] }; },
+  visao({ d }, j) { const p = d.p[j.id]; return { espera: !!d.espera, saiu: d.saiu, cart: p?.cart ?? null, marc: p ? [...p.marc] : [] }; },
   acoes: {
+    iniciar(sala, j, m, api) { if (sala.dono !== j.id || !sala.d.espera) return; sala.d.espera = false; agenda(sala, api); api.avisa(sala); },
     marca(sala, j, m, api) { const p = sala.d.p[j.id]; if (!m.n || !p.cart.includes(m.n)) return; if (!sala.d.saiu.includes(m.n)) return api.recado(j, `O ${m.n} ainda não saiu.`); p.marc.add(m.n); api.avisaUm(sala, j); },
     bingo(sala, j, m, api) {
-      const p = sala.d.p[j.id]; if (Date.now() < p.trava) return; const c = vence(sala, p); if (c) return ganha(sala, j, c, api);
+      const p = sala.d.p[j.id]; if (sala.d.espera || Date.now() < p.trava) return; const c = vence(sala, p); if (c) return ganha(sala, j, c, api);
       p.trava = Date.now() + 3000; api.recado(j, sala.opcoes.modo === 'cheia' ? 'Ainda não! Falta marcar a cartela toda.' : 'Ainda não! Você precisa de 5 marcados em linha.');
     },
   },

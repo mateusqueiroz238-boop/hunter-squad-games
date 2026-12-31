@@ -9,7 +9,9 @@ Jogo.forca = {
   atualiza(v) {
     this.dica.textContent = `Palavra ${v.n} de ${v.de}. Dica: ${v.tema}`; const resta = v.max - v.erradas.length;
     this.bal.querySelectorAll('svg').forEach((s, i) => { s.classList.toggle('foi', i >= resta); s.querySelector('.b').style.display = i >= resta ? 'none' : ''; });
-    this.pal.replaceChildren(...v.letras.map(l => el('i', l === ' ' || l === '-' ? 'e' : '', l === '_' ? '\u00a0' : l)));
+    // uma caixa por palavra, para "Rio Grande do Sul" não quebrar no meio de "Grande"
+    const partes = [[]]; for (const l of v.letras) l === ' ' ? partes.push([]) : partes.at(-1).push(el('i', l === '-' ? 'e' : '', l === '_' ? '\u00a0' : l));
+    this.pal.replaceChildren(...partes.map(p => { const s = el('span'); s.append(...p); return s; }));
     this.msg.textContent = v.ganhou ? 'Você acertou!' : v.parou ? 'Seus balões acabaram.' : v.etapa === 'mostrar' ? 'O tempo acabou.' : plural(resta, 'balão sobrando', 'balões sobrando');
     this.tec.hidden = v.parou || v.etapa !== 'jogar';
     this.tec.querySelectorAll('button').forEach(b => { const c = v.certas.includes(b.textContent), e = v.erradas.includes(b.textContent); b.className = c ? 'c' : e ? 'e' : ''; b.disabled = c || e; });

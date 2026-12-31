@@ -124,7 +124,7 @@ function passaDono(sala) {
 function novoJogador(sala, nome) {
   const j = { id: crypto.randomUUID().slice(0, 8), token: crypto.randomBytes(18).toString('base64url'), nome, ws: null, joga: false, placar: 0, ranking: 0 };
   sala.jogadores.set(j.token, j);
-  if (sala.fase === 'jogo') { const g = jogos.get(sala.jogo); if (g.chegou) { j.joga = true; g.chegou(sala, j, api); } }
+  if (sala.fase === 'jogo') { const g = jogos.get(sala.jogo); if (g.chegou && (!g.aberto || g.aberto(sala))) { j.joga = true; g.chegou(sala, j, api); } }
   return j;
 }
 function conecta(ws, sala, j, voltou) {

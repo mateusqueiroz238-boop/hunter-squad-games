@@ -1,4 +1,4 @@
-const { embaralha, soLetras } = require('../util'); const { TEMAS } = require('../palavras'); const { randomInt } = require('crypto');
+const { embaralha, soLetras } = require('../util'); const { TEMAS, NOMES } = require('../palavras'); const { randomInt } = require('crypto');
 const T = 10, DIR = { facil: [[1, 0], [0, 1]], medio: [[1, 0], [0, 1], [1, 1], [1, -1]], dificil: [[1, 0], [0, 1], [1, 1], [1, -1], [-1, 0], [0, -1], [-1, -1], [-1, 1]] };
 function monta(tema, nivel) {
   for (;;) {
@@ -22,7 +22,6 @@ function rodada(sala, api) {
   api.relogio(sala, 180e3, () => pausa(sala, api)); api.avisa(sala);
 }
 function pausa(sala, api) { sala.d.etapa = 'mostrar'; api.relogio(sala, 6e3, () => rodada(sala, api)); api.avisa(sala); }
-const NOMES = { animais: 'Animais', comidas: 'Comidas', lugares: 'Lugares', objetos: 'Objetos', profissoes: 'Profissões' };
 module.exports = {
   ordem: 5, nome: 'Caça-palavras', resumo: 'O mesmo quadro para todos. Quem acha primeiro, leva.', min: 1, cor: 'G',
   opcoes: [{ id: 'rodadas', nome: 'Quadros', padrao: 3, valores: [[1, '1'], [3, '3'], [5, '5']] }, { id: 'nivel', nome: 'Dificuldade', padrao: 'medio', valores: [['facil', 'Fácil'], ['medio', 'Médio'], ['dificil', 'Difícil']] }],
