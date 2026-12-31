@@ -55,11 +55,12 @@ function recebe(m) {
   } else if (m.t === 'estado') { const antes = E; E = m; desenha(antes); }
   else if (m.t === 'ev') { if (montado) Jogo[montado.id].evento?.(m); }
   else if (m.t === 'erro' || m.t === 'aviso') recado(m.msg);
+  else if (m.t === 'bloqueio') { const l = (guarda.le('bloqueados') || []).filter(p => p !== m.pid); if (m.v) l.push(m.pid); guarda.poe('bloqueados', l.slice(-150)); recado(m.v ? 'Bloqueado. Você não vai mais ver os textos e desenhos desta pessoa.' : 'Desbloqueado.'); }
   else if (m.t === 'semLugar') { esquece(); recado('Aquela sala já foi encerrada. Crie outra!'); }
   else if (m.t === 'saiu') { esquece(); if (m.msg) recado(m.msg); }
   else if (m.t === 'outraTela') { parado = true; $('faixa').hidden = true; esconde(); recado('Você abriu esta sala em outra tela. Atualize a página para jogar aqui.', 6e5); }
 }
-function esquece() { lugar = null; E = null; viuFim = 0; desmonta(); guarda.poe('lugar', null); $('faixa').hidden = true; if ($('fim').open) $('fim').close(); mostra('inicio'); }
+function esquece() { lugar = null; E = null; viuFim = 0; desmonta(); guarda.poe('lugar', null); $('faixa').hidden = true; if ($('fim').open) $('fim').close(); if ($('pessoa').open) $('pessoa').close(); $('bDesbloqueia').hidden = !guarda.le('bloqueados')?.length; mostra('inicio'); }
 
 // ---------- telas ----------
 const TELAS = ['inicio', 'espera', 'jogo'];
@@ -87,9 +88,19 @@ function lista(ul, emJogo) {
     if (p.dono) li.append(el('small', '', 'dono'));
     if (!p.online) li.append(el('small', '', 'fora, lugar guardado'));
     li.append(el('small', 'fim', emJogo ? plural(p.placar, 'ponto', 'pontos') : p.ranking ? plural(p.ranking, 'ponto', 'pontos') : ''));
-    if (E.voce.dono && p.id !== E.voce.id) { const b = el('button', 'texto', 'Remover'); b.dataset.remover = p.id; b.dataset.nome = p.nome; li.append(b); }
+    if (p.id !== E.voce.id) { const b = el('button', 'texto', 'Opções'); b.setAttribute('aria-label', `Opções de ${p.nome}`); b.onclick = () => abrePessoa({ id: p.id }); li.append(b); }
     return li;
   }));
+}
+// Denunciar, bloquear e remover. alvo = { id } ou { lado } (desenho anônimo do X1)
+const MOTIVOS = { ofensa: 'Ofensa ou ódio', sexual: 'Conteúdo sexual', ameaca: 'Ameaça ou perseguição', menor: 'Risco para criança ou adolescente', outro: 'Outro motivo' };
+function abrePessoa(alvo) {
+  const p = E.jogadores.find(p => p.id === alvo.id), d = $('pessoa'), fecha = m => { manda(m); d.close(); };
+  $('pessoaNome').textContent = p ? p.nome : 'Este desenho'; $('pessoaAcoes').hidden = !p;
+  $('bBloquear').textContent = p?.bloq ? 'Desbloquear' : 'Bloquear: não ver mais nada desta pessoa'; $('bBloquear').onclick = () => fecha({ t: 'bloquear', id: alvo.id, v: !p.bloq });
+  $('bRemover').hidden = !E.voce.dono; $('bRemover').onclick = () => { if (confirm(`Remover ${p.nome}? Não vai poder voltar a esta sala.`)) fecha({ t: 'remover', id: alvo.id }); };
+  $('motivos').replaceChildren(...Object.entries(MOTIVOS).map(([k, r]) => { const b = el('button', '', r); b.onclick = () => fecha({ t: 'denunciar', ...alvo, motivo: k }); return b; }));
+  d.showModal(); d.scrollTop = 0;
 }
 function desmonta() { if (montado) { Jogo[montado.id].desmonta?.(); $('mesa').replaceChildren(); montado = null; } }
 function monta() {
@@ -179,8 +190,14 @@ async function telaAcesa() { // evita a tela apagar sozinha durante a partida
 
 // ---------- toques ----------
 const nome = () => { const n = $('nome').value.trim(); if (!n) { recado('Escreva seu nome primeiro.'); $('nome').focus(); } else guarda.poe('nome', n); return n; };
-$('bCriar').onclick = () => { const n = nome(); if (n) manda({ t: 'criar', nome: n }); };
-$('fEntrar').onsubmit = e => { e.preventDefault(); const n = nome(), c = $('codigo').value.trim().toUpperCase(); if (!n) return; if (c.length !== 4) return recado('O código tem 4 letras.'); manda({ t: 'entrar', nome: n, codigo: c }); };
+let aparelho = guarda.le('aparelho'); if (!aparelho) { aparelho = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''); guarda.poe('aparelho', aparelho); }
+const eu = () => ({ aparelho, bloq: guarda.le('bloqueados') || [], aceito: true });
+const aceitou = () => { if ($('aceito').checked) { guarda.poe('aceito', true); return true; } recado('Marque a caixinha dos termos de uso para jogar.'); $('aceito').focus(); return false; };
+$('aceito').checked = !!guarda.le('aceito');
+$('bDesbloqueia').hidden = !guarda.le('bloqueados')?.length; $('bDesbloqueia').onclick = () => { guarda.poe('bloqueados', null); $('bDesbloqueia').hidden = true; recado('Lista de bloqueados limpa.'); };
+$('bFechaPessoa').onclick = () => $('pessoa').close();
+$('bCriar').onclick = () => { const n = nome(); if (n && aceitou()) manda({ t: 'criar', nome: n, ...eu() }); };
+$('fEntrar').onsubmit = e => { e.preventDefault(); const n = nome(), c = $('codigo').value.trim().toUpperCase(); if (!n || !aceitou()) return; if (c.length !== 4) return recado('O código tem 4 letras.'); manda({ t: 'entrar', nome: n, codigo: c, ...eu() }); };
 $('bConvidar').onclick = async () => {
   const url = `${location.origin}/?sala=${E.codigo}`, text = `Vem jogar comigo! Sala ${E.codigo}`;
   if (navigator.share) { try { await navigator.share({ text, url }); } catch {} return; }
@@ -193,7 +210,6 @@ $('bTerminar').onclick = () => { if (confirm('Terminar a partida para todos?')) 
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if ('sair' in b.dataset && confirm('Sair de vez? Você perde seu lugar e seus pontos.')) manda({ t: 'sair' });
-  if (b.dataset.remover && confirm(`Remover ${b.dataset.nome} da sala?`)) manda({ t: 'remover', id: b.dataset.remover });
   if (b.dataset.jogo) manda({ t: 'escolher', jogo: b.dataset.jogo });
 });
 

@@ -20,6 +20,7 @@ const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const arquivos = new Map(fs.readdirSync(PUB).map(f => ['/' + f, f]));
 arquivos.set('/', 'index.html');
 arquivos.set('/privacidade', 'privacidade.html');
+arquivos.set('/termos', 'termos.html');
 
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
@@ -35,9 +36,9 @@ const server = http.createServer((req, res) => {
   res.setHeader('Content-Type', TIPOS[ext] || 'application/octet-stream');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', ext === '.woff2' || ext === '.png' || ext === '.webp' ? 'public, max-age=604800' : 'no-cache');
-  if (f === 'privacidade.html') {
+  if (f === 'privacidade.html' || f === 'termos.html') {
     const contato = (process.env.CONTATO || '[defina CONTATO no servidor]').replace(/[<>&"]/g, '');
-    return res.end(fs.readFileSync(path.join(PUB, f), 'utf8').replace('{{CONTATO}}', contato));
+    return res.end(fs.readFileSync(path.join(PUB, f), 'utf8').replaceAll('{{CONTATO}}', contato));
   }
   fs.createReadStream(path.join(PUB, f)).pipe(res);
 });
@@ -62,7 +63,19 @@ const limpaTexto = (n, max) => String(n ?? '').replace(/[\p{C}]/gu, '').replace(
 function envia(ws, msg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); }
 const todos = sala => [...sala.jogadores.values()];
 const online = sala => todos(sala).filter(j => j.ws);
+// Troca nome e textos de quem o jogador bloqueou, em qualquer jogo
+function esconde(x, ids, nomes) {
+  if (typeof x === 'string') { for (const n of nomes) if (x === n || x.startsWith(n + ' ') || x.startsWith(n + ':')) return 'Bloqueado' + x.slice(n.length); return x; }
+  if (Array.isArray(x)) return x.map(y => esconde(y, ids, nomes));
+  if (!x || typeof x !== 'object') return x;
+  const o = {}; for (const k in x) o[k] = k === 't' && ids.has(x.id) && typeof x.t === 'string' ? '(oculto)' : esconde(x[k], ids, nomes); return o;
+}
 function estado(sala, j) {
+  const alvos = todos(sala).filter(p => p !== j && j.bloq.has(p.pid)); let e = estadoCru(sala, j);
+  if (alvos.length) { const ids = new Set(alvos.map(p => p.id)); e = esconde(e, ids, alvos.map(p => p.nome)); e.jogadores.forEach(p => { p.bloq = ids.has(p.id); }); }
+  return e;
+}
+function estadoCru(sala, j) {
   const base = sala.estadoBase;
   return { ...base, voce: { id: j.id, dono: sala.dono === j.id, joga: j.joga }, v: sala.fase === 'jogo' ? jogos.get(sala.jogo).visao(sala, j) : null };
 }
@@ -121,8 +134,11 @@ function passaDono(sala) {
   const novo = online(sala).find(j => j.id !== sala.dono) || todos(sala).find(j => j.id !== sala.dono);
   if (novo) sala.dono = novo.id;
 }
-function novoJogador(sala, nome) {
-  const j = { id: crypto.randomUUID().slice(0, 8), token: crypto.randomBytes(18).toString('base64url'), nome, ws: null, joga: false, placar: 0, ranking: 0 };
+// Identidade do aparelho: o servidor só guarda o resumo (pid), usado para bloquear e banir da sala
+const pidDe = a => crypto.createHash('sha256').update(typeof a === 'string' && a.length >= 16 && a.length <= 64 ? a : crypto.randomUUID()).digest('hex').slice(0, 16);
+const listaPids = l => new Set((Array.isArray(l) ? l : []).filter(p => typeof p === 'string' && /^[0-9a-f]{16}$/.test(p)).slice(-150));
+function novoJogador(sala, nome, m) {
+  const j = { id: crypto.randomUUID().slice(0, 8), pid: pidDe(m.aparelho), bloq: listaPids(m.bloq), denuncias: new Set(), token: crypto.randomBytes(18).toString('base64url'), nome, ws: null, joga: false, placar: 0, ranking: 0 };
   sala.jogadores.set(j.token, j);
   if (sala.fase === 'jogo') { const g = jogos.get(sala.jogo); if (g.chegou && (!g.aberto || g.aberto(sala))) { j.joga = true; g.chegou(sala, j, api); } }
   return j;
@@ -148,27 +164,42 @@ function desconecta(ws) {
   avisaTodos(sala);
 }
 
+// ---------- segurança ----------
+const MOTIVOS = { ofensa: 'Ofensa ou ódio', sexual: 'Conteúdo sexual', ameaca: 'Ameaça ou perseguição', menor: 'Risco para criança ou adolescente', outro: 'Outro motivo' };
+function expulsa(sala, alvo, msg) { sala.banidos.add(alvo.pid); envia(alvo.ws, { t: 'saiu', msg }); removeJogador(sala, alvo); }
+// A denúncia vai para o registro do servidor e, se DENUNCIAS_WEBHOOK existir, para um canal do Discord
+function registra(sala, de, alvo, motivo) {
+  const textos = [...(sala.d?.chat || []).filter(c => c.id === alvo.id && c.t).map(c => c.t), ...Object.values(sala.d?.resp?.[alvo.id] || {})].slice(-12);
+  const linha = { quando: new Date().toISOString(), motivo, nome: alvo.nome, aparelho: alvo.pid, denunciadoPor: de.pid, sala: sala.codigo, jogo: sala.jogo, textos };
+  console.log('DENUNCIA ' + JSON.stringify(linha));
+  if (process.env.DENUNCIAS_WEBHOOK) fetch(process.env.DENUNCIAS_WEBHOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: ('Denúncia: ' + JSON.stringify(linha)).slice(0, 1900), allowed_mentions: { parse: [] } }) }).catch(e => console.log('webhook falhou', e.message));
+}
+
 // ---------- mensagens ----------
 const acoes = {
   criar(ws, m) {
     const nome = limpaTexto(m.nome, 16);
     if (!nome) return envia(ws, { t: 'erro', msg: 'Escreva seu nome primeiro.' });
+    if (!m.aceito) return envia(ws, { t: 'erro', msg: 'Aceite os termos de uso para jogar.' });
     if (salas.size >= MAX_SALAS) return envia(ws, { t: 'erro', msg: 'Estamos com salas demais agora. Tente daqui a pouco.' });
     if (ws.sala) return;
     const jogo = jogos.keys().next().value;
-    const sala = { codigo: novoCodigo(), fase: 'espera', jogo, opcoes: opcoesPadrao(jogo), jogadores: new Map(), partida: 0, resultado: null, d: null, timer: null, prazo: null, pendente: null };
+    const sala = { codigo: novoCodigo(), fase: 'espera', jogo, opcoes: opcoesPadrao(jogo), jogadores: new Map(), partida: 0, resultado: null, banidos: new Set(), d: null, timer: null, prazo: null, pendente: null };
     salas.set(sala.codigo, sala);
-    const j = novoJogador(sala, nome); sala.dono = j.id;
+    const j = novoJogador(sala, nome, m); sala.dono = j.id;
     conecta(ws, sala, j, false);
   },
   entrar(ws, m) {
     const nome = limpaTexto(m.nome, 16), sala = salas.get(String(m.codigo ?? '').toUpperCase());
     if (!nome) return envia(ws, { t: 'erro', msg: 'Escreva seu nome primeiro.' });
     if (ws.sala) return;
+    if (!m.aceito) return envia(ws, { t: 'erro', msg: 'Aceite os termos de uso para jogar.' });
     if (!sala) return envia(ws, { t: 'erro', msg: 'Não achei essa sala. Confira o código.' });
+    const pid = pidDe(m.aparelho);
+    if (sala.banidos.has(pid) || todos(sala).find(p => p.id === sala.dono)?.bloq.has(pid)) return envia(ws, { t: 'erro', msg: 'Você não pode entrar nesta sala.' });
     if (sala.jogadores.size >= MAX_JOGADORES) return envia(ws, { t: 'erro', msg: `Essa sala já tem ${MAX_JOGADORES} pessoas.` });
     if (todos(sala).some(j => j.nome.toLowerCase() === nome.toLowerCase())) return envia(ws, { t: 'erro', msg: 'Já tem alguém com esse nome na sala. Escolha outro.' });
-    conecta(ws, sala, novoJogador(sala, nome), false);
+    conecta(ws, sala, novoJogador(sala, nome, m), false);
   },
   voltar(ws, m) {
     if (ws.sala) return;
@@ -202,7 +233,23 @@ const acoes = {
   remover(ws, m, sala, j) {
     if (sala.dono !== j.id || m.id === j.id) return;
     const alvo = todos(sala).find(p => p.id === m.id);
-    if (alvo) { envia(alvo.ws, { t: 'saiu', msg: 'O dono da sala removeu você.' }); removeJogador(sala, alvo); }
+    if (alvo) expulsa(sala, alvo, 'O dono da sala removeu você.');
+  },
+  bloquear(ws, m, sala, j) {
+    const alvo = todos(sala).find(p => p.id === m.id); if (!alvo || alvo === j) return;
+    m.v ? j.bloq.add(alvo.pid) : j.bloq.delete(alvo.pid);
+    envia(ws, { t: 'bloqueio', pid: alvo.pid, v: !!m.v });
+    if (m.v && sala.dono === j.id) expulsa(sala, alvo, 'O dono da sala removeu você.'); else avisaUm(sala, j);
+  },
+  denunciar(ws, m, sala, j) {
+    // no X1 os desenhos são anônimos: a pessoa denuncia o lado e o servidor descobre de quem é
+    const id = [0, 1].includes(m.lado) ? jogos.get(sala.jogo).autor?.(sala, m.lado) : m.id, alvo = todos(sala).find(p => p.id === id);
+    if (!alvo || alvo === j || !Object.hasOwn(MOTIVOS, m.motivo)) return;
+    if (alvo.denuncias.has(j.pid)) return api.recado(j, 'Você já denunciou esta pessoa.');
+    alvo.denuncias.add(j.pid); registra(sala, j, alvo, MOTIVOS[m.motivo]);
+    api.recado(j, 'Denúncia enviada. Obrigado por avisar.');
+    // metade dos outros jogadores (no mínimo 2) denunciou: sai da sala na hora
+    if (alvo.denuncias.size >= Math.max(2, Math.ceil((sala.jogadores.size - 1) / 2))) expulsa(sala, alvo, 'Você saiu da sala por causa de denúncias.');
   },
   // Jogada: vai para o arquivo do jogo
   j(ws, m, sala, j) {

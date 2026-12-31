@@ -2,7 +2,7 @@
 const { spawn } = require('child_process'); const WebSocket = require('ws'); const assert = require('assert'); const { soLetras } = require('./util');
 const P = 3987, srv = spawn('node', ['server.js'], { cwd: __dirname, env: { ...process.env, PORT: P, ESCALA_TEMPO: 0.02, TROCA_DONO_MS: 300, GUARDA_LUGAR_MS: 13000 }, stdio: ['ignore', 'pipe', 'inherit'] });
 const espera = ms => new Promise(r => setTimeout(r, ms));
-async function cli(m) { const w = new WebSocket(`ws://localhost:${P}`), c = { w, msgs: [], evs: [], manda: m => w.send(JSON.stringify(m)), joga: (a, d) => c.manda({ t: 'j', a, ...d }) };
+async function cli(m) { if (m && ['criar', 'entrar'].includes(m.t)) m = { aceito: true, aparelho: 'aparelho-de-teste-' + m.nome, ...m }; const w = new WebSocket(`ws://localhost:${P}`), c = { w, msgs: [], evs: [], manda: m => w.send(JSON.stringify(m)), joga: (a, d) => c.manda({ t: 'j', a, ...d }) };
   w.on('message', d => { const m = JSON.parse(d); c.msgs.push(m); if (m.t === 'estado') c.e = m; if (m.t === 'entrou') c.l = m; if (m.t === 'ev') c.evs.push(m); }); await new Promise(r => w.on('open', r)); if (m) { c.manda(m); await ate(() => c.e, 'entrar ' + JSON.stringify(m)); } return c; }
 const ate = async (f, q, ms = 15000) => { const t = Date.now(); while (Date.now() - t < ms) { if (f()) return; await espera(5); } throw Error('não aconteceu: ' + q); };
 const volta = c => cli({ t: 'voltar', codigo: c.l.codigo, token: c.l.token });
@@ -11,12 +11,18 @@ const eu = c => c.e.jogadores.find(p => p.id === c.e.voce.id);
   await new Promise(r => srv.stdout.once('data', r));
   let a = await cli({ t: 'criar', nome: 'Ana' }); const cod = a.l.codigo;
   let b = await cli({ t: 'entrar', nome: 'Beto', codigo: cod.toLowerCase() }), c = await cli({ t: 'entrar', nome: 'Caio', codigo: cod });
-  const x = await cli(); x.manda({ t: 'entrar', nome: 'ana', codigo: cod }); x.manda({ t: 'voltar', codigo: cod, token: 'errado' }); x.manda({ t: 'constructor' }); await ate(() => x.msgs.length === 2, 'recusas'); assert.deepEqual(x.msgs.map(m => m.t), ['erro', 'semLugar']);
-  const cheia = []; for (let i = 0; i < 12; i++) cheia.push(await cli({ t: 'entrar', nome: 'N' + i, codigo: cod })); x.manda({ t: 'entrar', nome: 'Dezesseis', codigo: cod }); await ate(() => x.msgs.at(-1).msg?.includes('15 pessoas'), 'limite de 15');
+  const x = await cli(); x.manda({ t: 'entrar', nome: 'ana', codigo: cod, aceito: true }); x.manda({ t: 'voltar', codigo: cod, token: 'errado' }); x.manda({ t: 'constructor' }); await ate(() => x.msgs.length === 2, 'recusas'); assert.deepEqual(x.msgs.map(m => m.t), ['erro', 'semLugar']);
+  const cheia = []; for (let i = 0; i < 12; i++) cheia.push(await cli({ t: 'entrar', nome: 'N' + i, codigo: cod })); x.manda({ t: 'entrar', nome: 'Dezesseis', aceito: true, codigo: cod }); await ate(() => x.msgs.at(-1).msg?.includes('15 pessoas'), 'limite de 15');
   for (const n of cheia) n.manda({ t: 'sair' }); await ate(() => a.e.jogadores.length === 3, 'saíram'); console.log('ok: sala com limite de 15');
   const inicia = async (jogo, op = {}) => { a.manda({ t: 'escolher', jogo }); for (const [id, v] of Object.entries(op)) a.manda({ t: 'opcao', id, v }); a.manda({ t: 'comecar' }); await ate(() => [a, b, c].every(k => k.e.jogo === jogo && k.e.fase === 'jogo'), 'começar ' + jogo); };
   const fim = async j => { await ate(() => a.e.fase === 'fim', 'fim ' + j, 25000); console.log('ok:', j, a.e.jogadores.map(p => p.nome + ' ' + p.placar).join(', ')); };
   b.manda({ t: 'comecar' }); await espera(40); assert.equal(a.e.fase, 'espera');
+
+  // segurança: termos, bloqueio, denúncia e banimento
+  { x.manda({ t: 'entrar', nome: 'Semtermos', codigo: cod }); await ate(() => x.msgs.at(-1).msg?.includes('termos'), 'exige termos');
+    const m1 = await cli({ t: 'entrar', nome: 'Mau', codigo: cod }), id = m1.e.voce.id; b.manda({ t: 'bloquear', id, v: true }); await ate(() => b.e.jogadores.some(p => p.bloq && p.nome === 'Bloqueado'), 'bloqueio'); assert(c.e.jogadores.some(p => p.nome === 'Mau'));
+    b.manda({ t: 'denunciar', id, motivo: 'ofensa' }); b.manda({ t: 'denunciar', id, motivo: 'ofensa' }); await espera(50); assert(a.e.jogadores.some(p => p.id === id), 'uma pessoa sozinha não expulsa'); c.manda({ t: 'denunciar', id, motivo: 'outro' }); await ate(() => m1.msgs.some(m => m.t === 'saiu'), 'expulso por denúncias');
+    m1.manda({ t: 'entrar', nome: 'Voltei', codigo: cod, aceito: true, aparelho: 'aparelho-de-teste-Mau' }); await ate(() => m1.msgs.at(-1).msg?.includes('não pode entrar'), 'banido não volta'); await ate(() => a.e.jogadores.length === 3, 'três'); console.log('ok: termos, bloqueio e denúncia'); }
 
   await inicia('adedonha', { rodadas: 3, tempo: 150 }); let L = a.e.v.letra;
   for (let i = 0; i < 6; i++) { a.joga('escreve', { c: i, v: L + 'aaa' }); b.joga('escreve', { c: i, v: i ? L + 'bbb' : L + 'aaa' }); } c.joga('escreve', { c: 0, v: '9errado' });

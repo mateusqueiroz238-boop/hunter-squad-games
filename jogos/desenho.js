@@ -51,8 +51,8 @@ module.exports = {
       const a = soLetras(t), b = soLetras(d.palavra);
       if (a === b) {
         j.placar += Math.max(4, 10 - d.acertos.length); d.acertos.push(j.id); const art = acha(sala, d.artista, api); if (art) art.placar += 3;
-        chat(d, { nome: j.nome, ok: true }); if (confere(sala, api)) return;
-      } else { chat(d, { nome: j.nome, t }); if (quase(a, b)) api.recado(j, `"${t}" está quase!`); }
+        chat(d, { id: j.id, nome: j.nome, ok: true }); if (confere(sala, api)) return;
+      } else { chat(d, { id: j.id, nome: j.nome, t }); if (quase(a, b)) api.recado(j, `"${t}" está quase!`); }
       api.avisa(sala);
     },
   },

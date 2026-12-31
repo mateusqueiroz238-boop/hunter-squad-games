@@ -6,7 +6,7 @@ function rodada(sala, api) {
 }
 function fecha(sala, api) {
   const d = sala.d, ids = embaralha(api.jogam(sala).filter(j => d.des[j.id]?.length).map(j => j.id));
-  d.nomes = Object.fromEntries(api.jogam(sala).map(j => [j.id, j.nome]));
+  d.nomes = Object.fromEntries(api.jogam(sala).map(j => [j.id, j.nome])); d.pids = Object.fromEntries(api.jogam(sala).map(j => [j.id, j.pid]));
   // cada desenho enfrenta o próximo da roda, mas com mais de 6 pessoas é um X1 por desenho, para não demorar
   d.duelos = ids.length < 2 ? [] : ids.length === 2 ? [ids] : ids.length > 6 ? ids.flatMap((a, i) => i % 2 ? [] : [[a, ids[i + 1] ?? ids[0]]]) : ids.map((a, i) => [a, ids[(i + 1) % ids.length]]);
   d.i = -1; proximo(sala, api);
@@ -32,12 +32,13 @@ module.exports = {
   opcoes: [{ id: 'rodadas', nome: 'Rodadas', padrao: 2, valores: [[1, '1'], [2, '2'], [3, '3']] }, { id: 'tempo', nome: 'Tempo do desenho', padrao: 90, valores: [[60, '60 s'], [90, '90 s'], [150, '2 min 30']] }],
   comeca(sala, api) { sala.d = { n: 0, temas: embaralha([...SECRETAS]) }; rodada(sala, api); },
   chegou() {},
+  autor: ({ d }, lado) => d?.etapa !== 'desenhar' ? d?.duelos?.[d.i]?.[lado] : null,
   conectou(sala, j, api) { const d = sala.d; api.eventoPara(j, d.etapa === 'desenhar' ? { k: 'tela', d: d.des[j.id] || [] } : mostra(d)); },
   desconectou(sala, j, api) { confere(sala, api); }, saiu(sala, j, api) { confere(sala, api); },
   visao({ d, opcoes }, j) {
     const v = { n: d.n, de: opcoes.rodadas, etapa: d.etapa, tema: d.tema, prontos: d.prontos, pronto: d.prontos.includes(j.id) }; if (d.etapa === 'desenhar') return v;
     const par = d.duelos[d.i], fim = d.etapa === 'placar';
-    return { ...v, i: d.i + 1, total: d.duelos.length, participa: par.includes(j.id), voto: d.votos[j.id] ?? null, nomes: fim ? par.map(id => d.nomes[id]) : null, cont: fim ? d.cont : null };
+    return { ...v, i: d.i + 1, total: d.duelos.length, participa: par.includes(j.id), oculto: par.map(id => j.bloq.has(d.pids[id])), meus: par.map(id => id === j.id), voto: d.votos[j.id] ?? null, nomes: fim ? par.map(id => d.nomes[id]) : null, cont: fim ? d.cont : null };
   },
   acoes: {
     traco({ d }, j, m) { if (meu(d, j)) traco(d.des[j.id] ||= [], m); },

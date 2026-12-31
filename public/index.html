@@ -21,6 +21,7 @@
   <form id="fEntrar" class="papel">
     <label for="nome">Seu nome</label>
     <input id="nome" maxlength="16" autocomplete="nickname" placeholder="Como os amigos te chamam">
+    <label class="chave"><input type="checkbox" id="aceito"><span>Tenho 13 anos ou mais e aceito os <a href="/termos">termos de uso</a> e a <a href="/privacidade">privacidade</a></span></label>
     <button type="button" id="bCriar" class="forte">Criar sala</button>
     <div class="ou">ou entre em uma sala</div>
     <label for="codigo">Código da sala</label>
@@ -29,7 +30,8 @@
   <img class="turma" src="/turma.webp" width="900" height="465" alt="">
   <div id="dicaCores" class="papel dica-cores" hidden><p><b>As cores estão apagadas?</b> É o modo escuro do navegador da Samsung. No menu do navegador, abra Configurações, procure "Modo escuro" e desligue "Forçar modo escuro no conteúdo da web". Ou jogue pelo Chrome.</p><button type="button" id="bDicaCores">Entendi</button></div>
   <p class="breve" id="quais"></p>
-  <a class="rodape" href="/privacidade">Privacidade</a>
+  <button type="button" class="texto" id="bDesbloqueia" hidden>Desbloquear todo mundo</button>
+  <div class="rodapes"><a class="rodape" href="/termos">Termos de uso</a><a class="rodape" href="/privacidade">Privacidade</a></div>
 </main>
 
 <main id="espera" class="tela" hidden>
@@ -51,6 +53,9 @@
 
 <dialog id="fim"><h2 id="fimTitulo"></h2><div id="fimPodio"></div><div id="fimExtra"></div><ol id="fimPlacar"></ol>
   <button id="bDeNovo" class="forte">Jogar de novo</button><p id="fimAguarde"></p><button class="texto" id="bVerSala">Voltar para a sala</button></dialog>
+<dialog id="pessoa"><h2 id="pessoaNome"></h2>
+  <div id="pessoaAcoes" class="mesa"><button id="bBloquear"></button><button id="bRemover">Remover da sala</button></div>
+  <h3>Denunciar</h3><div id="motivos" class="mesa"></div><button class="texto" id="bFechaPessoa">Fechar</button></dialog>
 <div id="recado" role="alert" hidden></div>
 <script src="/app.js"></script>
 </body></html>
