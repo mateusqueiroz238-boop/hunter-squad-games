@@ -37,7 +37,7 @@ const server = http.createServer((req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', ext === '.woff2' || ext === '.png' || ext === '.webp' ? 'public, max-age=604800' : 'no-cache');
   if (f === 'privacidade.html' || f === 'termos.html') {
-    const contato = (process.env.CONTATO || '[defina CONTATO no servidor]').replace(/[<>&"]/g, '');
+    const contato = (process.env.CONTATO || 'mateusqueiroz238@gmail.com').replace(/[<>&"]/g, '');
     return res.end(fs.readFileSync(path.join(PUB, f), 'utf8').replaceAll('{{CONTATO}}', contato));
   }
   fs.createReadStream(path.join(PUB, f)).pipe(res);
