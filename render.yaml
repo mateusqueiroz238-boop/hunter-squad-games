@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: hunter-squad-games
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /saude
+    envVars:
+      - key: CONTATO
+        sync: false

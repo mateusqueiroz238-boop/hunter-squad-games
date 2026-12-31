@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hunter Squad Games</title>
+<meta name="description" content="Jogos online em sala para até 15 amigos: você pode sair da tela e voltar para a mesma sala.">
+<meta name="theme-color" content="#10153b">
+<link rel="manifest" href="/app.webmanifest">
+<link rel="icon" href="/icone-192.png"><link rel="apple-touch-icon" href="/icone-192.png">
+<link rel="stylesheet" href="/estilo.css">
+</head>
+<body>
+<div id="faixa" role="status" hidden>Reconectando… seu lugar está guardado.</div>
+
+<main id="inicio" class="tela">
+  <header class="marca"><h1><img src="/logo.webp" width="900" height="418" alt="Hunter Squad Games: jogos em equipe"></h1>
+    <div class="selo"><i aria-hidden="true"></i>Online, até 15 jogadores</div>
+    <p>Saiu da tela? Volte para a mesma sala, com a mesma partida.</p></header>
+  <form id="fEntrar" class="papel">
+    <label for="nome">Seu nome</label>
+    <input id="nome" maxlength="16" autocomplete="nickname" placeholder="Como os amigos te chamam">
+    <button type="button" id="bCriar" class="forte">Criar sala</button>
+    <div class="ou">ou entre em uma sala</div>
+    <label for="codigo">Código da sala</label>
+    <div class="lado"><input id="codigo" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"><button>Entrar</button></div>
+  </form>
+  <img class="turma" src="/turma.webp" width="900" height="465" alt="">
+  <p class="breve" id="quais"></p>
+  <a class="rodape" href="/privacidade">Privacidade</a>
+</main>
+
+<main id="espera" class="tela" hidden>
+  <div class="topo"><button class="texto" data-sair>Sair da sala</button></div>
+  <section class="codigao"><span>Código da sala</span><strong id="codigoGrande"></strong><button id="bConvidar" class="forte">Convidar amigos</button></section>
+  <section id="ranking" class="papel" hidden><h2>Ranking da sala</h2><div id="podioSala"></div></section>
+  <section class="papel"><h2>Na sala (<span id="qtd"></span> de 15)</h2><ul id="lista"></ul></section>
+  <section><h2 id="tituloJogos">Escolha o jogo</h2><div id="jogos" class="jogos"></div></section>
+  <section class="papel"><h2 id="nomeJogo"></h2><div id="opcoes"></div>
+    <button id="bComecar" class="forte">Começar</button><p id="aguarde" hidden>Esperando <b id="nomeDono"></b> começar.</p></section>
+</main>
+
+<main id="jogo" class="tela" hidden>
+  <div class="topo"><button class="texto" data-sair>Sair</button><span>Sala <b id="codigoPeq"></b></span><span id="tempo" class="tempo" role="timer"></span></div>
+  <div id="mesa" class="mesa"></div>
+  <p id="espectador" class="papel" hidden>Esta partida já começou. Você entra na próxima.</p>
+  <details class="papel"><summary>Placar</summary><ul id="lista2"></ul><button class="texto" id="bTerminar">Terminar a partida agora</button></details>
+</main>
+
+<dialog id="fim"><h2 id="fimTitulo"></h2><div id="fimPodio"></div><div id="fimExtra"></div><ol id="fimPlacar"></ol>
+  <button id="bDeNovo" class="forte">Jogar de novo</button><p id="fimAguarde"></p><button class="texto" id="bVerSala">Voltar para a sala</button></dialog>
+<div id="recado" role="alert" hidden></div>
+<script src="/app.js"></script>
+</body></html>
